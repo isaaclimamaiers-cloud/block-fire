@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Block-Fire - Glock 17 Custom 3D & Keyframes</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body { overflow: hidden; background: #111; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #fff; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+
+    /* Mira central dinâmica */
+    #crosshair {
+      position: fixed; top: 50%; left: 50%;
+      width: 24px; height: 24px;
+      transform: translate(-50%, -50%);
+      pointer-events: none; z-index: 10;
+      transition: transform 0.06s ease-out;
+    }
+    #crosshair span {
+      position: absolute; background: rgba(0, 255, 136, 0.95);
+      box-shadow: 0 0 4px rgba(0,0,0,0.8);
+    }
+    #ch-top { top: 0; left: 11px; width: 2px; height: 7px; }
+    #ch-bot { bottom: 0; left: 11px; width: 2px; height: 7px; }
+    #ch-left { left: 0; top: 11px; width: 7px; height: 2px; }
+    #ch-right { right: 0; top: 11px; width: 7px; height: 2px; }
+
+    /* HUD */
+    #hud {
+      position: fixed; bottom: 20px; left: 20px; right: 20px;
+      display: flex; justify-content: space-between; align-items: flex-end;
+      pointer-events: none; z-index: 10;
+    }
+    .hud-box {
+      background: rgba(15, 18, 25, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 12px 20px; border-radius: 8px;
+      backdrop-filter: blur(5px);
+    }
+    #ammo-display { font-size: 28px; font-weight: bold; color: #00ff88; }
+    #weapon-name-hud { font-size: 13px; color: #aaa; text-transform: uppercase; letter-spacing: 1px; }
+    #score-display { font-size: 22px; font-weight: bold; }
+    #fps-counter { position: fixed; top: 12px; left: 16px; font-size: 13px; color: #0f0; z-index: 10; background: rgba(0,0,0,0.6); padding: 4px 8px; border-radius: 4px; }
+
+    /* Overlay & Menu ESC */
+    #pause-menu {
+      position: fixed; inset: 0;
+      background: rgba(10, 12, 18, 0.88);
+      backdrop-filter: blur(8px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 20;
+    }
+    .menu-card {
+      background: #181c26;
+      border: 1px solid #2d3548;
+      border-radius: 12px;
+      width: 92%; max-width: 540px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 26px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+    }
+    .menu-card h1 { font-size: 23px; margin-bottom: 6px; text-align: center; color: #00ff88; }
+    .menu-card p.subtitle { text-align: center; font-size: 12.5px; color: #9aa4b8; margin-bottom: 18px; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; border-bottom: 1px solid #2d3548; padding-bottom: 10px; }
+    .tab-btn {
+      flex: 1; padding: 10px; border: none; border-radius: 6px;
+      background: #232938; color: #cbd5e1; font-weight: 600; cursor: pointer;
+      transition: 0.2s; font-size: 13.5px;
+    }
+    .tab-btn.active { background: #00ff88; color: #0b1016; }
+
+    .tab-content { display: none; flex-direction: column; gap: 14px; }
+    .tab-content.active { display: flex; }
+
+    .control-group { display: flex; flex-direction: column; gap: 6px; }
+    .control-group label { font-size: 13.5px; color: #cbd5e1; display: flex; justify-content: space-between; }
+    select, input[type="range"] {
+      width: 100%; padding: 10px; border-radius: 6px;
+      background: #0f131a; border: 1px solid #333d52; color: #fff; font-size: 13.5px;
+    }
+    input[type="range"] { padding: 0; accent-color: #00ff88; }
+
+    .checkbox-row {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #0f131a; padding: 10px 12px; border-radius: 6px; border: 1px solid #333d52;
+      font-size: 13.5px;
+    }
+    .checkbox-row input { width: 18px; height: 18px; accent-color: #00ff88; cursor: pointer; }
+
+    .btn-primary {
+      width: 100%; padding: 14px; margin-top: 20px;
+      background: #00ff88; color: #091016; font-size: 15px; font-weight: bold;
+      border: none; border-radius: 8px; cursor: pointer; transition: 0.2s;
+    }
+    .btn-primary:hover { background: #00e077; }
+
+    .anim-inspector {
+      background: #0f131a; border: 1px solid #2a3346; border-radius: 8px;
+      padding: 10px 12px; font-size: 12px; color: #94a3b8;
+    }
+    .anim-inspector strong { color: #e2e8f0; display: block; margin-bottom: 4px; }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .tag {
+      background: #1e2638; border: 1px solid #33415c; color: #38bdf8;
+      padding: 2px 7px; border-radius: 4px; font-family: monospace; font-size: 11px;
+    }
+    .tag.sound { color: #fbbf24; border-color: #5c481e; background: #292214; }
+  </style>
+</head>
+<body>
+
+  <div id="fps-counter">FPS: 60</div>
+  <div id="crosshair">
+    <span id="ch-top"></span>
+    <span id="ch-bot"></span>
+    <span id="ch-left"></span>
+    <span id="ch-right"></span>
+  </div>
+
+  <div id="hud">
+    <div class="hud-box">
+      <div id="weapon-name-hud">Glock 17 — Padrão Tático</div>
+      <div id="ammo-display">17 / 17</div>
+    </div>
+    <div class="hud-box">
+      <div style="font-size: 12px; color: #aaa;">ALVOS DESTRUÍDOS</div>
+      <div id="score-display">0</div>
+    </div>
+  </div>
+
+  <!-- Menu de Pausa (ESC) -->
+  <div id="pause-menu">
+    <div class="menu-card">
+      <h1>BLOCK-FIRE — GLOCK 17</h1>
+      <p class="subtitle">WASD: Mover | Espaço: Pular | Clique Esq: Atirar | Clique Dir: Mirar | R: Recarregar | ESC: Menu</p>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-weapons">Skins G17 & Animações</button>
+        <button class="tab-btn" data-tab="tab-graphics">Gráficos & Controles</button>
+      </div>
+
+      <!-- ABA 1: SKINS EMBUTIDAS DA GLOCK 17 + INSPECTOR -->
+      <div id="tab-weapons" class="tab-content active">
+        <div class="control-group">
+          <label for="skin-selector">Escolher Skin da Glock 17 (Textura Pixel-Art Procedural)</label>
+          <select id="skin-selector">
+            <option value="standard">Glock 17 — Padrão Tático (Preto Fosco & Polímero)</option>
+            <option value="gold">Glock 17 — Edição Dourada (Ouro & Empunhadura Ébano)</option>
+            <option value="asiimov">Glock 17 — Asiimov Cyber (Branco, Laranja & Carbono)</option>
+            <option value="camo">Glock 17 — Camuflagem Militar (Verde Oliva & Areia)</option>
+            <option value="crimson">Glock 17 — Crimson Web (Vermelho Sangue & Teia)</option>
+          </select>
+        </div>
+
+        <div class="anim-inspector">
+          <strong>Sistema de Keyframes Bedrock Embutido (G17):</strong>
+          <div>Ossos articulados (Bones): <span style="color:#fff">root, body, slide, barrel, magazine, trigger</span></div>
+          <div style="margin-top:6px;">Animações com Keyframes ativos:</div>
+          <div class="tag-list">
+            <span class="tag">animation.g17.idle</span>
+            <span class="tag">animation.g17.shoot</span>
+            <span class="tag">animation.g17.reload</span>
+            <span class="tag">animation.g17.inspect</span>
+          </div>
+          <div style="margin-top:6px;">Eventos de som sincronizados aos Keyframes:</div>
+          <div class="tag-list">
+            <span class="tag sound">0.00s: g17_fire</span>
+            <span class="tag sound">0.22s: mag_out</span>
+            <span class="tag sound">0.78s: mag_in</span>
+            <span class="tag sound">1.15s: slide_release</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 2: QUALIDADE GRÁFICA E CONTROLES -->
+      <div id="tab-graphics" class="tab-content">
+        <div class="control-group">
+          <label for="gfx-resolution">
+            <span>Qualidade de Resolução</span>
+            <span id="res-label">Alta (Nativa)</span>
+          </label>
+          <select id="gfx-resolution">
+            <option value="0.6">Baixa (0.6x - Máximo FPS)</option>
+            <option value="1.0">Média (1.0x - Equilibrado)</option>
+            <option value="native" selected>Alta (Nativa do Monitor)</option>
+          </select>
+        </div>
+
+        <div class="checkbox-row">
+          <span>Sombras Dinâmicas (Arma & Alvos)</span>
+          <input type="checkbox" id="gfx-shadows" checked />
+        </div>
+
+        <div class="checkbox-row">
+          <span>Efeitos Sonoros Sincronizados</span>
+          <input type="checkbox" id="sfx-enabled" checked />
+        </div>
+
+        <div class="control-group">
+          <label for="gfx-fog">
+            <span>Distância de Visão / Neblina</span>
+            <span id="fog-val">95m</span>
+          </label>
+          <input type="range" id="gfx-fog" min="35" max="160" step="5" value="95" />
+        </div>
+
+        <div class="control-group">
+          <label for="mouse-sens">
+            <span>Sensibilidade do Mouse</span>
+            <span id="sens-val">1.0x</span>
+          </label>
+          <input type="range" id="mouse-sens" min="0.2" max="3.0" step="0.1" value="1.0" />
+        </div>
+      </div>
+
+      <button class="btn-primary" id="resume-btn">JOGAR / CONTINUAR</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // ==========================================
+    // 1. MOTOR DE ÁUDIO SINTETIZADO DE ALTA PRECISÃO
+    // ==========================================
+    const AudioEngine = {
+      ctx: null,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      play(effect) {
+        if (!document.getElementById('sfx-enabled').checked) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        if (effect === 'g17_fire') {
+          // Estampido grave + estalo metálico do ferrolho
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(35, now + 0.13);
+          gain.gain.setValueAtTime(0.45, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.16);
+
+          // Explosão de pólvora (ruído filtrado)
+          const bufLen = Math.floor(this.ctx.sampleRate * 0.14);
+          const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.22));
+          }
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buf;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(3200, now);
+          filter.frequency.exponentialRampToValueAtTime(450, now + 0.14);
+          const nGain = this.ctx.createGain();
+          nGain.gain.setValueAtTime(0.55, now);
+          nGain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+          noise.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(this.ctx.destination);
+          noise.start(now);
+        } else if (effect === 'mag_out') {
+          // Clique de liberação + deslize do carregador
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(480, now);
+          osc.frequency.exponentialRampToValueAtTime(210, now + 0.09);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.11);
+        } else if (effect === 'mag_in') {
+          // Encaixe firme do pente no punho
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(260, now);
+          osc.frequency.exponentialRampToValueAtTime(640, now + 0.06);
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        } else if (effect === 'slide_release') {
+          // Estalo duplo metálico do ferrolho voltando à frente
+          [0, 0.045].forEach((offset, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(idx === 0 ? 750 : 980, now + offset);
+            osc.frequency.exponentialRampToValueAtTime(300, now + offset + 0.04);
+            gain.gain.setValueAtTime(0.26, now + offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.045);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.05);
+          });
+        }
+      }
+    };
+
+    // ==========================================
+    // 2. GERADOR DE TEXTURA PIXEL-ART DA GLOCK 17 (CANVAS 64x64)
+    // ==========================================
+    const SKIN_PALETTES = {
+      standard: {
+        label: 'Glock 17 — Padrão Tático',
+        slideMain: '#232730', slideEdge: '#383e4c', slideDark: '#15181e',
+        frameMain: '#1c1f26', gripText: '#121419', barrel: '#7a8291',
+        accent: '#00ff88', mag: '#181a20', brass: '#eab308'
+      },
+      gold: {
+        label: 'Glock 17 — Edição Dourada',
+        slideMain: '#eab308', slideEdge: '#fef08a', slideDark: '#a16207',
+        frameMain: '#18181b', gripText: '#09090b', barrel: '#fde047',
+        accent: '#ffffff', mag: '#ca8a04', brass: '#fef9c3'
+      },
+      asiimov: {
+        label: 'Glock 17 — Asiimov Cyber',
+        slideMain: '#f8fafc', slideEdge: '#cbd5e1', slideDark: '#94a3b8',
+        frameMain: '#1e293b', gripText: '#0f172a', barrel: '#f97316',
+        accent: '#f97316', mag: '#f97316', brass: '#fbbf24'
+      },
+      camo: {
+        label: 'Glock 17 — Camuflagem Militar',
+        slideMain: '#4d5d3d', slideEdge: '#6b7f56', slideDark: '#36422a',
+        frameMain: '#5c5343', gripText: '#3f382d', barrel: '#27272a',
+        accent: '#a3e635', mag: '#3f382d', brass: '#eab308'
+      },
+      crimson: {
+        label: 'Glock 17 — Crimson Web',
+        slideMain: '#991b1b', slideEdge: '#dc2626', slideDark: '#450a0a',
+        frameMain: '#171717', gripText: '#0a0a0a', barrel: '#262626',
+        accent: '#ef4444', mag: '#7f1d1d', brass: '#facc15'
+      }
+    };
+
+    function createGlockTexture(paletteKey) {
+      const p = SKIN_PALETTES[paletteKey] || SKIN_PALETTES.standard;
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+
+      // Fundo base
+      ctx.fillStyle = p.frameMain;
+      ctx.fillRect(0, 0, 64, 64);
+
+      // Bloco 1: Textura do Ferrolho / Slide (0..32, 0..24)
+      ctx.fillStyle = p.slideMain;
+      ctx.fillRect(0, 0, 32, 24);
+      // Chanfro superior iluminado
+      ctx.fillStyle = p.slideEdge;
+      ctx.fillRect(0, 0, 32, 3);
+      // Ranhuras traseiras de engatilhamento (serrations)
+      ctx.fillStyle = p.slideDark;
+      for (let x = 22; x <= 30; x += 2) {
+        ctx.fillRect(x, 4, 1, 16);
+      }
+      // Janela de ejeção
+      ctx.fillStyle = p.barrel;
+      ctx.fillRect(10, 2, 7, 6);
+      // Detalhe gráfico da skin no ferrolho
+      ctx.fillStyle = p.accent;
+      ctx.fillRect(3, 10, 14, 2);
+      if (paletteKey === 'asiimov') {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(15, 8, 4, 6);
+      } else if (paletteKey === 'crimson') {
+        ctx.fillStyle = '#111';
+        ctx.fillRect(4, 5, 1, 14);
+        ctx.fillRect(9, 4, 1, 16);
+        ctx.fillRect(2, 12, 16, 1);
+      } else if (paletteKey === 'camo') {
+        ctx.fillStyle = '#2d3622';
+        ctx.fillRect(4, 6, 6, 5);
+        ctx.fillStyle = '#8c7f6a';
+        ctx.fillRect(12, 11, 7, 5);
+      }
+
+      // Bloco 2: Empunhadura / Grip pontilhado (0..32, 24..48)
+      ctx.fillStyle = p.frameMain;
+      ctx.fillRect(0, 24, 32, 24);
+      ctx.fillStyle = p.gripText;
+      for (let y = 27; y < 45; y += 2) {
+        for (let x = 3; x < 28; x += 2) {
+          ctx.fillRect(x + (y % 4 === 0 ? 1 : 0), y, 1, 1);
+        }
+      }
+      // Trilho tático inferior
+      ctx.fillStyle = p.slideDark;
+      ctx.fillRect(2, 25, 12, 2);
+
+      // Bloco 3: Carregador & Munição (32..64, 0..32)
+      ctx.fillStyle = p.mag;
+      ctx.fillRect(32, 0, 32, 32);
+      // Furos indicadores de munição
+      ctx.fillStyle = p.brass;
+      for (let y = 6; y <= 24; y += 4) {
+        ctx.fillRect(38, y, 2, 2);
+      }
+      // Bala no topo do carregador
+      ctx.fillStyle = p.brass;
+      ctx.fillRect(34, 1, 12, 3);
+
+      // Bloco 4: Miras Tritium e Cano (32..64, 32..64)
+      ctx.fillStyle = p.barrel;
+      ctx.fillRect(32, 32, 32, 32);
+      // Pontos luminescentes da mira
+      ctx.fillStyle = p.accent;
+      ctx.fillRect(34, 34, 4, 4);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Helper para mapear regiões exatas da textura 64x64 nas faces dos cubos
+    function applyRegionUV(geo, u, v, w, h) {
+      const uv = geo.attributes.uv;
+      const u0 = u / 64, u1 = (u + w) / 64;
+      const v0 = 1 - (v + h) / 64, v1 = 1 - v / 64;
+      for (let f = 0; f < 6; f++) {
+        const i = f * 4;
+        uv.setXY(i + 0, u0, v1);
+        uv.setXY(i + 1, u1, v1);
+        uv.setXY(i + 2, u0, v0);
+        uv.setXY(i + 3, u1, v0);
+      }
+      uv.needsUpdate = true;
+    }
+
+    // ==========================================
+    // 3. CENA, ILUMINAÇÃO E ARENA
+    // ==========================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x141923);
+    const fog = new THREE.Fog(0x141923, 15, 95);
+    scene.fog = fog;
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 250);
+    camera.rotation.order = 'YXZ';
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const ambientLight = new THREE.HemisphereLight(0xddeeff, 0x222834, 0.9);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    dirLight.position.set(18, 30, 15);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 90;
+    const d = 35;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(120, 120),
+      new THREE.MeshStandardMaterial({ color: 0x1e2532, roughness: 0.85 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(120, 60, 0x00ff88, 0x2a3447);
+    grid.position.y = 0.01;
+    scene.add(grid);
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x283142, roughness: 0.7 });
+    [
+      { pos: [0, 4, -50], size: [100, 8, 2] },
+      { pos: [0, 4, 50], size: [100, 8, 2] },
+      { pos: [-50, 4, 0], size: [2, 8, 100] },
+      { pos: [50, 4, 0], size: [2, 8, 100] }
+    ].forEach(w => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(...w.size), wallMat);
+      m.position.set(...w.pos);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      scene.add(m);
+    });
+
+    const targets = [];
+    const targetGeo = new THREE.BoxGeometry(1.4, 1.4, 1.4);
+    function spawnTarget() {
+      const mesh = new THREE.Mesh(
+        targetGeo,
+        new THREE.MeshStandardMaterial({ color: 0xff3b5c, roughness: 0.4 })
+      );
+      mesh.position.set(
+        (Math.random() - 0.5) * 60,
+        1.2 + Math.random() * 2.5,
+        -10 - Math.random() * 32
+      );
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      targets.push(mesh);
+    }
+    for (let i = 0; i < 8; i++) spawnTarget();
+
+    // ==========================================
+    // 4. CONSTRUÇÃO DO MODELO 3D DA GLOCK 17 COM OSSOS (BONES)
+    // ==========================================
+    const weaponHolder = new THREE.Group();
+    weaponHolder.position.set(0.26, -0.24, -0.48);
+    camera.add(weaponHolder);
+    scene.add(camera);
+
+    let g17Material = new THREE.MeshStandardMaterial({
+      map: createGlockTexture('standard'),
+      roughness: 0.42,
+      metalness: 0.35
+    });
+
+    const g17Bones = {};
+
+    function createPart(w, h, d, x, y, z, uvRect) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      applyRegionUV(geo, uvRect[0], uvRect[1], uvRect[2], uvRect[3]);
+      const mesh = new THREE.Mesh(geo, g17Material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      return mesh;
+    }
+
+    function buildGlock17() {
+      const root = new THREE.Group();
+      g17Bones.root = root;
+
+      // Bone: body (armação inferior + punho + guarda-mato)
+      const body = new THREE.Group();
+      g17Bones.body = body;
+      root.add(body);
+
+      // Armação superior (frame)
+      body.add(createPart(0.052, 0.026, 0.30, 0, 0.015, -0.02, [0, 24, 32, 12]));
+      // Trilho tático frontal
+      body.add(createPart(0.044, 0.012, 0.11, 0, -0.002, -0.10, [2, 25, 12, 4]));
+      // Empunhadura (grip inclinado)
+      const grip = createPart(0.050, 0.165, 0.078, 0, -0.072, 0.088, [0, 28, 30, 20]);
+      grip.rotation.x = 0.24;
+      body.add(grip);
+      // Base do punho (magwell flare)
+      const magwell = createPart(0.056, 0.014, 0.086, 0, -0.152, 0.108, [0, 28, 30, 6]);
+      magwell.rotation.x = 0.24;
+      body.add(magwell);
+      // Guarda-mato (trigger guard)
+      body.add(createPart(0.022, 0.008, 0.075, 0, -0.042, 0.015, [0, 24, 16, 6]));
+      body.add(createPart(0.022, 0.045, 0.009, 0, -0.020, -0.022, [0, 24, 8, 8]));
+
+      // Bone: trigger (gatilho articulado)
+      const trigger = new THREE.Group();
+      trigger.position.set(0, -0.005, 0.028);
+      trigger.add(createPart(0.012, 0.028, 0.008, 0, -0.014, -0.004, [32, 32, 8, 8]));
+      g17Bones.trigger = trigger;
+      body.add(trigger);
+
+      // Bone: barrel (cano interno + ponta)
+      const barrel = new THREE.Group();
+      barrel.position.set(0, 0.044, -0.02);
+      barrel.add(createPart(0.026, 0.026, 0.31, 0, 0, -0.005, [32, 32, 24, 24]));
+      // Boca escura do cano
+      const muzzleHoleGeo = new THREE.BoxGeometry(0.016, 0.016, 0.005);
+      const muzzleHole = new THREE.Mesh(muzzleHoleGeo, new THREE.MeshBasicMaterial({ color: 0x050505 }));
+      muzzleHole.position.set(0, 0, -0.16);
+      barrel.add(muzzleHole);
+      g17Bones.barrel = barrel;
+      body.add(barrel);
+
+      // Bone: slide (ferrolho móvel + alça e massa de mira)
+      const slide = new THREE.Group();
+      slide.position.set(0, 0.046, -0.02);
+      // Corpo principal do ferrolho
+      slide.add(createPart(0.054, 0.042, 0.305, 0, 0, 0, [0, 0, 32, 24]));
+      // Massa de mira frontal (ponto brilhante)
+      slide.add(createPart(0.010, 0.012, 0.016, 0, 0.026, -0.135, [33, 33, 6, 6]));
+      // Alça de mira traseira (duas abas)
+      slide.add(createPart(0.012, 0.012, 0.016, -0.016, 0.026, 0.135, [33, 33, 6, 6]));
+      slide.add(createPart(0.012, 0.012, 0.016, 0.016, 0.026, 0.135, [33, 33, 6, 6]));
+      g17Bones.slide = slide;
+      body.add(slide);
+
+      // Muzzle flash (clarão de disparo na ponta do cano)
+      const flashMat = new THREE.MeshBasicMaterial({
+        color: 0xffcc33, transparent: true, opacity: 0, depthWrite: false
+      });
+      const flashMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), flashMat);
+      flashMesh.scale.set(1, 1, 2.2);
+      flashMesh.position.set(0, 0.046, -0.24);
+      g17Bones.muzzleFlash = flashMesh;
+      body.add(flashMesh);
+
+      // Bone: magazine (carregador removível na recarga)
+      const magazine = new THREE.Group();
+      magazine.position.set(0, -0.075, 0.088);
+      const magBody = createPart(0.038, 0.165, 0.062, 0, 0, 0, [32, 0, 30, 30]);
+      magBody.rotation.x = 0.24;
+      magazine.add(magBody);
+      // Base do carregador (floorplate)
+      const basePlate = createPart(0.046, 0.014, 0.072, 0, -0.086, 0.021, [32, 0, 20, 6]);
+      basePlate.rotation.x = 0.24;
+      magazine.add(basePlate);
+      g17Bones.magazine = magazine;
+      body.add(magazine);
+
+      // Salva poses iniciais de cada osso
+      Object.values(g17Bones).forEach(b => {
+        b.userData.basePos = b.position.clone();
+        b.userData.baseRot = b.rotation.clone();
+      });
+
+      return root;
+    }
+
+    const glockModel = buildGlock17();
+    weaponHolder.add(glockModel);
+
+    // ==========================================
+    // 5. DEFINIÇÃO DE KEYFRAMES BEDROCK DA GLOCK 17
+    // ==========================================
+    const G17_ANIMATIONS = {
+      'animation.g17.idle': {
+        loop: true,
+        animation_length: 2.4,
+        bones: {
+          body: {
+            position: {
+              '0.0': [0, 0, 0],
+              '1.2': [0, 0.004, 0],
+              '2.4': [0, 0, 0]
+            },
+            rotation: {
+              '0.0': [0, 0, 0],
+              '1.2': [0.8, -0.5, 0.4],
+              '2.4': [0, 0, 0]
+            }
+          }
+        }
+      },
+      'animation.g17.shoot': {
+        loop: false,
+        animation_length: 0.20,
+        sound_effects: {
+          '0.0': { effect: 'g17_fire' }
+        },
+        bones: {
+          body: {
+            position: {
+              '0.00': [0, 0, 0],
+              '0.04': [0, 0.018, 0.048],
+              '0.11': [0, 0.006, 0.015],
+              '0.20': [0, 0, 0]
+            },
+            rotation: {
+              '0.00': [0, 0, 0],
+              '0.04': [16, 0, -2],
+              '0.12': [4, 0, 1],
+              '0.20': [0, 0, 0]
+            }
+          },
+          slide: {
+            position: {
+              '0.00': [0, 0, 0],
+              '0.03': [0, 0, 0.085], // Ferrolho recua totalmente
+              '0.09': [0, 0, 0.085],
+              '0.15': [0, 0, 0]      // Ferrolho retorna à frente
+            }
+          },
+          trigger: {
+            rotation: {
+              '0.00': [0, 0, 0],
+              '0.03': [-28, 0, 0],
+              '0.14': [0, 0, 0]
+            }
+          }
+        }
+      },
+      'animation.g17.reload': {
+        loop: false,
+        animation_length: 1.45,
+        sound_effects: {
+          '0.22': { effect: 'mag_out' },
+          '0.78': { effect: 'mag_in' },
+          '1.15': { effect: 'slide_release' }
+        },
+        bones: {
+          body: {
+            position: {
+              '0.00': [0, 0, 0],
+              '0.18': [-0.03, -0.02, 0.02],
+              '0.75': [-0.03, -0.01, 0.02],
+              '0.85': [-0.02, 0.015, 0.01], // Impacto ao bater o pente
+              '1.12': [-0.01, 0.005, 0.01],
+              '1.20': [-0.01, -0.008, 0.02],
+              '1.45': [0, 0, 0]
+            },
+            rotation: {
+              '0.00': [0, 0, 0],
+              '0.18': [14, -22, -32], // Inclina a arma para expor o punho
+              '0.75': [16, -24, -35],
+              '0.84': [22, -20, -28],
+              '1.10': [8, -10, -15],
+              '1.20': [12, -5, -8],
+              '1.45': [0, 0, 0]
+            }
+          },
+          magazine: {
+            position: {
+              '0.00': [0, 0, 0],
+              '0.20': [0, 0, 0],
+              '0.42': [0, -0.35, 0.08], // Pente cai para baixo
+              '0.58': [0, -0.35, 0.08],
+              '0.78': [0, 0, 0],        // Novo pente sobe e encaixa
+              '1.45': [0, 0, 0]
+            },
+            rotation: {
+              '0.00': [0, 0, 0],
+              '0.22': [0, 0, 0],
+              '0.42': [18, 0, 0],
+              '0.58': [18, 0, 0],
+              '0.78': [0, 0, 0]
+            }
+          },
+          slide: {
+            position: {
+              '0.00': [0, 0, 0.085], // Começa travado atrás se estava vazio
+              '1.12': [0, 0, 0.085],
+              '1.20': [0, 0, 0]      // Libera o ferrolho aos 1.15s
+            }
+          }
+        }
+      }
+    };
+
+    // Motor de interpolação de Keyframes
+    const KeyframePlayer = {
+      current: null, // { name, data, time, triggeredSounds: Set, onComplete }
+
+      play(animName, onComplete = null) {
+        const data = G17_ANIMATIONS[animName];
+        if (!data) return;
+        this.current = {
+          name: animName,
+          data,
+          time: 0,
+          triggeredSounds: new Set(),
+          onComplete
+        };
+      },
+
+      sample(track, t) {
+        const keys = Object.keys(track).map(Number).sort((a, b) => a - b);
+        if (t <= keys[0]) return track[keys[0].toFixed(2)] || track[String(keys[0])];
+        if (t >= keys[keys.length - 1]) return track[keys[keys.length - 1].toFixed(2)] || track[String(keys[keys.length - 1])];
+
+        for (let i = 0; i < keys.length - 1; i++) {
+          const t0 = keys[i], t1 = keys[i + 1];
+          if (t >= t0 && t <= t1) {
+            const v0 = track[t0.toFixed(2)] || track[String(t0)];
+            const v1 = track[t1.toFixed(2)] || track[String(t1)];
+            // Suavização smoothstep entre keyframes
+            const rawAlpha = (t - t0) / (t1 - t0);
+            const alpha = rawAlpha * rawAlpha * (3 - 2 * rawAlpha);
+            return [
+              v0[0] + (v1[0] - v0[0]) * alpha,
+              v0[1] + (v1[1] - v0[1]) * alpha,
+              v0[2] + (v1[2] - v0[2]) * alpha
+            ];
+          }
+        }
+        return [0, 0, 0];
+      },
+
+      update(dt) {
+        if (!this.current) {
+          this.play('animation.g17.idle');
+          return;
+        }
+
+        const anim = this.current;
+        const prevT = anim.time;
+        anim.time += dt;
+
+        // Dispara sound_effects sincronizados
+        if (anim.data.sound_effects) {
+          for (const [tStr, ev] of Object.entries(anim.data.sound_effects)) {
+            const tEv = parseFloat(tStr);
+            if (!anim.triggeredSounds.has(tStr) && anim.time >= tEv && prevT <= tEv + 0.15) {
+              anim.triggeredSounds.add(tStr);
+              AudioEngine.play(ev.effect);
+            }
+          }
+        }
+
+        // Interpola posição e rotação dos ossos
+        for (const [boneName, bone] of Object.entries(g17Bones)) {
+          if (!bone.userData.basePos) continue;
+          const track = anim.data.bones?.[boneName];
+          if (!track) {
+            bone.position.copy(bone.userData.basePos);
+            bone.rotation.copy(bone.userData.baseRot);
+            continue;
+          }
+
+          if (track.position) {
+            const p = this.sample(track.position, anim.time);
+            bone.position.set(
+              bone.userData.basePos.x + p[0],
+              bone.userData.basePos.y + p[1],
+              bone.userData.basePos.z + p[2]
+            );
+          } else {
+            bone.position.copy(bone.userData.basePos);
+          }
+
+          if (track.rotation) {
+            const r = this.sample(track.rotation, anim.time);
+            bone.rotation.set(
+              bone.userData.baseRot.x + THREE.MathUtils.degToRad(r[0]),
+              bone.userData.baseRot.y + THREE.MathUtils.degToRad(r[1]),
+              bone.userData.baseRot.z + THREE.MathUtils.degToRad(r[2])
+            );
+          } else {
+            bone.rotation.copy(bone.userData.baseRot);
+          }
+        }
+
+        // Mantém ferrolho travado atrás se munição == 0 e não estiver recarregando
+        if (ammo === 0 && anim.name === 'animation.g17.idle') {
+          g17Bones.slide.position.z = g17Bones.slide.userData.basePos.z + 0.085;
+        }
+
+        if (anim.time >= anim.data.animation_length) {
+          if (anim.data.loop) {
+            anim.time = 0;
+            anim.triggeredSounds.clear();
+          } else {
+            const cb = anim.onComplete;
+            this.current = null;
+            if (cb) cb();
+          }
+        }
+      }
+    };
+
+    // ==========================================
+    // 6. MENU ESC, SKINS E CONFIGURAÇÕES GRÁFICAS
+    // ==========================================
+    const pauseMenu = document.getElementById('pause-menu');
+    const resumeBtn = document.getElementById('resume-btn');
+    let isPaused = true;
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // Troca instantânea de textura/skin da G17
+    document.getElementById('skin-selector').addEventListener('change', (e) => {
+      const key = e.target.value;
+      const oldTex = g17Material.map;
+      g17Material.map = createGlockTexture(key);
+      g17Material.needsUpdate = true;
+      if (oldTex) oldTex.dispose();
+      document.getElementById('weapon-name-hud').textContent = SKIN_PALETTES[key].label;
+    });
+
+    document.getElementById('gfx-resolution').addEventListener('change', (e) => {
+      const val = e.target.value;
+      const label = document.getElementById('res-label');
+      if (val === 'native') {
+        renderer.setPixelRatio(window.devicePixelRatio);
+        label.textContent = 'Alta (Nativa)';
+      } else {
+        const ratio = parseFloat(val);
+        renderer.setPixelRatio(ratio);
+        label.textContent = ratio < 1 ? 'Baixa (0.6x)' : 'Média (1.0x)';
+      }
+    });
+
+    document.getElementById('gfx-shadows').addEventListener('change', (e) => {
+      const enabled = e.target.checked;
+      renderer.shadowMap.enabled = enabled;
+      dirLight.castShadow = enabled;
+      scene.traverse(obj => {
+        if (obj.isMesh && obj !== g17Bones.muzzleFlash) {
+          obj.castShadow = enabled;
+          obj.receiveShadow = enabled;
+        }
+      });
+    });
+
+    document.getElementById('gfx-fog').addEventListener('input', (e) => {
+      const dist = parseInt(e.target.value, 10);
+      fog.far = dist;
+      document.getElementById('fog-val').textContent = `${dist}m`;
+    });
+
+    let mouseSensitivity = 0.0022;
+    document.getElementById('mouse-sens').addEventListener('input', (e) => {
+      const mult = parseFloat(e.target.value);
+      mouseSensitivity = 0.0022 * mult;
+      document.getElementById('sens-val').textContent = `${mult.toFixed(1)}x`;
+    });
+
+    resumeBtn.addEventListener('click', () => {
+      AudioEngine.init();
+      document.body.requestPointerLock();
+    });
+
+    document.addEventListener('pointerlockchange', () => {
+      isPaused = document.pointerLockElement !== document.body;
+      pauseMenu.style.display = isPaused ? 'flex' : 'none';
+    });
+
+    // ==========================================
+    // 7. CONTROLES DO JOGADOR, MIRA (ADS), TIRO E RECARGA
+    // ==========================================
+    const keys = {};
+    let velocityY = 0;
+    let canJump = true;
+    const playerHeight = 1.75;
+    camera.position.set(0, playerHeight, 12);
+
+    let ammo = 17;
+    const maxAmmo = 17;
+    let isReloading = false;
+    let isAiming = false;
+    let score = 0;
+
+    document.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'KeyR' && !isReloading && ammo < maxAmmo && !isPaused) {
+        reloadWeapon();
+      }
+    });
+    document.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    document.addEventListener('mousemove', (e) => {
+      if (isPaused) return;
+      const aimMult = isAiming ? 0.55 : 1.0;
+      camera.rotation.y -= e.movementX * mouseSensitivity * aimMult;
+      camera.rotation.x -= e.movementY * mouseSensitivity * aimMult;
+      camera.rotation.x = Math.max(-Math.PI / 2.1, Math.min(Math.PI / 2.1, camera.rotation.x));
+    });
+
+    const raycaster = new THREE.Raycaster();
+    document.addEventListener('mousedown', (e) => {
+      if (isPaused) return;
+      if (e.button === 2) {
+        isAiming = true;
+      } else if (e.button === 0 && !isReloading) {
+        if (ammo <= 0) {
+          reloadWeapon();
+          return;
+        }
+        shoot();
+      }
+    });
+
+    document.addEventListener('mouseup', (e) => {
+      if (e.button === 2) isAiming = false;
+    });
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    function shoot() {
+      ammo--;
+      updateAmmoHUD();
+      KeyframePlayer.play('animation.g17.shoot');
+
+      // Clarão de disparo + expansão da mira
+      g17Bones.muzzleFlash.material.opacity = 0.95;
+      g17Bones.muzzleFlash.rotation.z = Math.random() * Math.PI;
+      const ch = document.getElementById('crosshair');
+      ch.style.transform = 'translate(-50%, -50%) scale(1.45)';
+      setTimeout(() => {
+        g17Bones.muzzleFlash.material.opacity = 0;
+        ch.style.transform = 'translate(-50%, -50%) scale(1)';
+      }, 55);
+
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+      const hits = raycaster.intersectObjects(targets);
+      if (hits.length > 0) {
+        const hitTarget = hits[0].object;
+        scene.remove(hitTarget);
+        const idx = targets.indexOf(hitTarget);
+        if (idx > -1) targets.splice(idx, 1);
+        score++;
+        document.getElementById('score-display').textContent = score;
+        spawnTarget();
+      }
+    }
+
+    function reloadWeapon() {
+      isReloading = true;
+      isAiming = false;
+      document.getElementById('ammo-display').textContent = 'RECARREGANDO...';
+      KeyframePlayer.play('animation.g17.reload', () => {
+        ammo = maxAmmo;
+        isReloading = false;
+        updateAmmoHUD();
+      });
+    }
+
+    function updateAmmoHUD() {
+      document.getElementById('ammo-display').textContent = `${ammo} / ${maxAmmo}`;
+    }
+
+    // ==========================================
+    // 8. LOOP PRINCIPAL
+    // ==========================================
+    let prevTime = performance.now();
+    let frameCount = 0;
+    let lastFpsUpdate = prevTime;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min((now - prevTime) / 1000, 0.1);
+      prevTime = now;
+
+      frameCount++;
+      if (now - lastFpsUpdate >= 500) {
+        const fps = Math.round((frameCount * 1000) / (now - lastFpsUpdate));
+        document.getElementById('fps-counter').textContent = `FPS: ${fps}`;
+        frameCount = 0;
+        lastFpsUpdate = now;
+      }
+
+      if (!isPaused) {
+        const speed = keys['ShiftLeft'] && !isAiming ? 11 : 7;
+        const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
+        const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
+        const move = new THREE.Vector3();
+
+        if (keys['KeyW']) move.add(forward);
+        if (keys['KeyS']) move.sub(forward);
+        if (keys['KeyD']) move.add(right);
+        if (keys['KeyA']) move.sub(right);
+        if (move.lengthSq() > 0) move.normalize().multiplyScalar(speed * dt);
+
+        camera.position.x = Math.max(-47, Math.min(47, camera.position.x + move.x));
+        camera.position.z = Math.max(-47, Math.min(47, camera.position.z + move.z));
+
+        if (keys['Space'] && canJump) {
+          velocityY = 7.5;
+          canJump = false;
+        }
+        velocityY -= 20 * dt;
+        camera.position.y += velocityY * dt;
+        if (camera.position.y <= playerHeight) {
+          camera.position.y = playerHeight;
+          velocityY = 0;
+          canJump = true;
+        }
+
+        // Atualiza keyframes da Glock 17
+        KeyframePlayer.update(dt);
+
+        // Posição de mira (ADS com botão direito) vs quadril
+        const targetX = isAiming && !isReloading ? 0.0 : 0.25;
+        const targetY = isAiming && !isReloading ? -0.145 : -0.23;
+        const targetZ = isAiming && !isReloading ? -0.38 : -0.46;
+        const walkBob = move.lengthSq() > 0 && !isAiming ? Math.sin(now * 0.012) * 0.01 : 0;
+
+        weaponHolder.position.x = THREE.MathUtils.lerp(weaponHolder.position.x, targetX, 14 * dt);
+        weaponHolder.position.y = THREE.MathUtils.lerp(weaponHolder.position.y, targetY + walkBob, 14 * dt);
+        weaponHolder.position.z = THREE.MathUtils.lerp(weaponHolder.position.z, targetZ, 14 * dt);
+
+        // Zoom suave da câmera ao mirar
+        const targetFov = isAiming && !isReloading ? 56 : 75;
+        if (Math.abs(camera.fov - targetFov) > 0.1) {
+          camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 14 * dt);
+          camera.updateProjectionMatrix();
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
